@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Painel 500 Esboços</title>
+<style>
+:root{--f:#10161a;--c:#182026;--l:#2b363e;--t:#eef2f3;--s:#a3b0b7;--ok:#3ecf7a;--nao:#ff6459;--olho:#e8b23a;--off:#7f8d95;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--f);color:var(--t);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+main{max-width:1240px;margin:auto;padding:28px 20px 60px}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;justify-content:space-between}
+h1{font-size:26px;margin:0;font-weight:650}h2{font-size:19px;margin:40px 0 4px;font-weight:650}h2+p{margin:0 0 14px;color:var(--s);max-width:70ch}
+.hora{color:var(--s);font-size:14px}.hora b{color:var(--t);font-weight:600}.hora.velho b{color:var(--olho)}
+.resumo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin:22px 0 0;border-block:1px solid var(--l)}
+.resumo div{padding:14px 16px 14px 0}.resumo dt,.m dt{color:var(--s);font-size:13px}.resumo dd{margin:2px 0 0;font-size:25px;font-weight:620}
+.grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:18px}
+.k{--k:var(--off);background:var(--c);border:2px solid var(--k);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.k.pausar,.k.nunca{box-shadow:0 0 22px -6px var(--k)}.k.escalar,.k.manter,.k.religar{box-shadow:0 0 22px -8px var(--k)}
+.pausar{--k:var(--nao)}.escalar,.manter,.religar{--k:var(--ok)}.observar{--k:var(--olho)}
+.k h3{margin:0;font-size:19px}.k h3 small{display:block;font-weight:400;font-size:14px;color:var(--s)}
+.topo{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}
+.selo{color:var(--k);border:1.5px solid var(--k);border-radius:8px;padding:3px 10px;font-weight:650;font-size:14px;white-space:nowrap}
+.porque{margin:0}.porque b{display:block}
+.m{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 14px;margin:0;border-top:1px solid var(--l);padding-top:14px}.m dd{margin:1px 0 0;font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.hoje{margin:0;color:var(--s);font-size:14px;border-top:1px solid var(--l);padding-top:10px}
+.rola{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:15px}th{color:var(--s);font-weight:500;font-size:13px}th,td{padding:9px 12px 9px 0;border-bottom:1px solid var(--l);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+.pos{color:var(--ok)}.neg{color:var(--nao)}
+details{margin-top:36px;color:var(--s);max-width:75ch}summary{cursor:pointer;color:var(--t)}li{margin:6px 0}
+.aviso{border:1px solid var(--olho);border-radius:8px;padding:10px 14px;margin:18px 0 0}
+#porta{max-width:340px;margin:18vh auto;padding:20px}#porta input,#porta button{width:100%;padding:11px;font:inherit;border-radius:8px;border:1px solid var(--l);background:var(--c);color:var(--t);margin-top:10px}#porta button{background:var(--t);color:var(--f);font-weight:600;cursor:pointer}
+:focus-visible{outline:2px solid var(--t);outline-offset:2px}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<form id="porta" hidden><h1>Painel 500 Esboços</h1><p>Abra pelo seu atalho para entrar direto, ou cole a chave aqui.</p><label>Chave do painel<input type="password" id="senha" autocomplete="current-password"></label><button>Entrar</button><p id="erro" role="alert"></p></form>
+<main id="app" hidden></main>
+<script>
+const $=q=>document.querySelector(q),R=(n,c=2)=>n==null||!isFinite(n)?'–':n.toLocaleString('pt-BR',{style:'currency',currency:'BRL',minimumFractionDigits:c,maximumFractionDigits:c}),N=n=>n==null?'–':n.toLocaleString('pt-BR');
+const H=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pl=(n,u,p)=>n+' '+(n===1?u:p);
+// Regras combinadas em 18/12/2026. Mude aqui se mudar o combinado.
+const REGRA={semVenda:60,tetoContato:15,gastoSemContato:25,retornoEscalar:2,vendasEscalar:2,horasVenda:24,gastoVelho:24};
+function conta(a){const v=a.vendas.length,rec=a.vendas.reduce((s,x)=>s+x.valor,0);return{...a,v,rec,dif:rec-a.gasto,ret:a.gasto?rec/a.gasto:null,cpl:a.contatos?a.gasto/a.contatos:null,cpv:v?a.gasto/v:null,ctr:a.impressoes&&a.cliques!=null?a.cliques/a.impressoes*100:null,cpm:a.impressoes?a.gasto/a.impressoes*1000:null,cpc:a.cliques?a.gasto/a.cliques:null,conv:a.contatos?v/a.contatos*100:null}}
+function decide(a,agora,velho){
+ const ult=a.v?(agora-new Date(a.vendas.at(-1).em))/36e5:null;
+ if(!a.ativo){
+  if(a.v&&a.ret>=2)return['religar','↻ Vale testar de novo','Deu lucro antes de ser desligado.',`Teve ${pl(a.v,'venda','vendas')}. É pouco para ter certeza, então teste com orçamento baixo.`];
+  return['off','Desligado','',''];
+ }
+ if(!a.v&&a.gasto>=REGRA.semVenda)return['pausar','✕ Pausar',`Gastou ${R(a.gasto)} sem nenhuma venda.`,`O limite combinado é ${R(REGRA.semVenda,0)}.`];
+ if(velho)return['observar','◷ Falta o gasto','O gasto está desatualizado.','Veja o valor no Gerenciador de Anúncios antes de decidir.'];
+ if(!a.contatos&&a.gasto>=REGRA.gastoSemContato)return['pausar','✕ Pausar',`Gastou ${R(a.gasto)} e não trouxe ninguém.`,'As pessoas não estão chamando no WhatsApp.'];
+ if(a.contatos&&a.gasto>=REGRA.gastoSemContato&&a.cpl>REGRA.tetoContato&&!(a.ret>=1))return['pausar','✕ Pausar',`Cada contato custa ${R(a.cpl)}.`,`Acima de ${R(REGRA.tetoContato,0)} por contato, a conta não fecha.`];
+ if(a.v&&a.ret<1&&a.gasto>=REGRA.semVenda)return['pausar','✕ Pausar','Gasta mais do que recebe.',`Já perdeu ${R(-a.dif)}.`];
+ if(a.v>=REGRA.vendasEscalar&&a.ret>=REGRA.retornoEscalar&&ult<=REGRA.horasVenda)return['escalar','↑ Escalar','Vendeu nas últimas 24 horas e dá lucro.','Aumente no máximo 20% e espere 2 dias antes de mexer de novo.'];
+ if(a.v&&a.ret>=1)return['manter','✓ Manter',`Para cada R$ 1, voltaram ${R(a.ret)}.`,`Última venda há ${ult<48?Math.round(ult)+' horas':Math.round(ult/24)+' dias'}. Só aumente o orçamento depois de vender de novo.`];
+ if(!a.gasto)return['observar','◷ Começando','Ainda não gastou nada.','Espere os primeiros resultados.'];
+ return['observar','◷ Observar','Ainda é cedo para decidir.',a.v?'Vendeu, mas ainda não pagou o gasto.':`Faltam ${R(REGRA.semVenda-a.gasto)} de gasto para chegar ao limite sem venda.`];
+}
+const met=l=>'<dl class="m">'+l.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')+'</dl>';
+function cartao(a){const[c,s,p,o]=a.dec;return`<article class="k ${c}"><div class="topo"><h3>${H(a.nome)}<small>${H(a.sobre||'')}</small></h3><span class="selo">${s}</span></div><p class="porque"><b>${p}</b>${o}</p>${met([['Gasto',R(a.gasto)],['Recebido',R(a.rec)],['Diferença',`<span class="${a.dif>0?'pos':a.dif<0?'neg':''}">${R(a.dif)}</span>`],['Contatos',N(a.contatos)],['Custo por contato',R(a.cpl)],['Viraram venda',a.conv==null?'–':Math.round(a.conv)+'%'],['Vendas',N(a.v)],['Custo por venda',R(a.cpv)],['Retorno',a.ret==null?'–':a.ret.toFixed(2).replace('.',',')+'x'],['CTR',a.ctr==null?'–':a.ctr.toFixed(2).replace('.',',')+'%'],['CPC',R(a.cpc)],['CPM',R(a.cpm)]])}${a.ativo?`<p class="hoje">Hoje: ${a.hoje.gasto==null?'gasto não disponível':R(a.hoje.gasto)+' gastos'}, ${pl(a.hoje.contatos,'contato','contatos')}</p>`:''}</article>`}
+function pinta(d){const agora=new Date(),idade=(agora-new Date(d.atualizado))/6e4,gAtraso=(new Date(d.atualizado)-new Date(d.gastoEm))/36e5,hora=x=>new Date(x).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
+ const L=d.criativos.map(conta).map(a=>({...a,dec:decide(a,agora,gAtraso>REGRA.gastoVelho)}));
+ const ord={pausar:0,escalar:1,manter:2,observar:3},at=L.filter(a=>a.ativo).sort((a,b)=>ord[a.dec[0]]-ord[b.dec[0]]||b.dif-a.dif),re=L.filter(a=>a.dec[0]==='religar').sort((a,b)=>b.dif-a.dif),off=L.filter(a=>a.dec[0]==='off').sort((a,b)=>b.gasto-a.gasto);
+ const S=f=>L.reduce((s,a)=>s+f(a),0),g=S(a=>a.gasto)+d.gastoOutros,rec=S(a=>a.rec)+d.vendasSemOrigem.reduce((s,x)=>s+x.valor,0),ct=S(a=>a.contatos)+d.contatosSemOrigem,v=S(a=>a.v)+d.vendasSemOrigem.length;
+ $('#app').innerHTML=`<header><h1>Painel 500 Esboços</h1><span class="hora ${idade>30?'velho':''}">Contatos e vendas de <b>${hora(d.atualizado)}</b> (horário de Brasília)</span></header>
+ ${idade>30?'<p class="aviso">Os dados estão parados há mais de 30 minutos. Não decida nada antes de conferir no Leona.</p>':''}
+ ${gAtraso<=1?`<p class="hora">Gasto dos anúncios de ${hora(d.gastoEm)}. Ele é lido a cada 15 minutos.</p>`:`<p class="aviso">O gasto dos anúncios é de <b>${hora(d.gastoEm)}</b>. A Meta não está liberando a leitura, então custo, retorno, CTR, CPC e CPM não estão em dia.</p>`}
+ <dl class="resumo">${[['Gasto desde 09/12',R(g)],['Recebido',R(rec)],['Diferença',`<span class="${rec>=g?'pos':'neg'}">${R(rec-g)}</span>`],['Contatos',N(ct)],['Custo por contato',R(g/ct)],['Vendas',N(v)],['Custo por venda',R(g/v)]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>
+ <h2>Rodando agora</h2><p>Vermelho é para pausar, verde é para manter ou escalar, amarelo ainda não tem dados para decidir.</p><section class="grade">${at.map(cartao).join('')}</section>
+ ${re.length?`<h2>Desligados que deram lucro</h2><p>Todos venderam pouco, então religue um de cada vez.</p><section class="grade">${re.map(cartao).join('')}</section>`:''}
+ <h2>Outros desligados</h2><p>Não deram retorno suficiente para voltar.</p><div class="rola"><table><thead><tr><th>Criativo</th><th>Gasto</th><th>Contatos</th><th>Custo por contato</th><th>Vendas</th><th>Recebido</th><th>CTR</th><th>CPM</th></tr></thead><tbody>${off.map(a=>`<tr><td>${H(a.nome)}</td><td>${R(a.gasto)}</td><td>${a.contatos}</td><td>${R(a.cpl)}</td><td>${a.v}</td><td>${R(a.rec)}</td><td>${a.ctr==null?'–':a.ctr.toFixed(2).replace('.',',')+'%'}</td><td>${R(a.cpm)}</td></tr>`).join('')}</tbody></table></div>
+ <details><summary>Como o painel decide</summary><ul><li><b>Pausar:</b> gastou ${R(REGRA.semVenda,0)} sem vender; ou gastou ${R(REGRA.gastoSemContato,0)} sem trazer ninguém ou com contato acima de ${R(REGRA.tetoContato,0)}; ou gasta mais do que recebe.</li><li><b>Manter:</b> já vendeu e recebe mais do que gasta.</li><li><b>Escalar:</b> ${REGRA.vendasEscalar} vendas ou mais, retorno de ${REGRA.retornoEscalar}x ou mais e venda nas últimas ${REGRA.horasVenda} horas.</li><li>Se o gasto estiver parado há mais de ${REGRA.gastoVelho} horas, o painel não recomenda manter nem escalar.</li><li><b>Observar:</b> ainda não chegou a nenhum desses limites.</li><li>CTR e CPC contam todos os cliques no anúncio, não só no botão do WhatsApp.</li><li>${d.contatosSemOrigem} contatos chegaram sem informar o anúncio. Eles entram só no total.</li><li>O painel recomenda. Quem pausa ou aumenta o anúncio é você.</li></ul></details>`;
+ $('#porta').hidden=true;$('#app').hidden=false}
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function abre(p,s){const k0=await crypto.subtle.importKey('raw',new TextEncoder().encode(s),'PBKDF2',false,['deriveKey']);const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b64(p.salt),iterations:310000,hash:'SHA-256'},k0,{name:'AES-GCM',length:256},false,['decrypt']);return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(p.iv)},k,b64(p.dados))))}
+const noLink=new URLSearchParams(location.hash.slice(1)).get('k');let senha=noLink||localStorage.getItem('senha')||'';
+async function carrega(){let p=window.DADOS;if(!p){const r=await fetch('dados.json?'+Date.now(),{cache:'no-store'});if(!r.ok)throw Error('sem dados');p=await r.json()}
+ if(!p.salt)return pinta(p);if(!senha){$('#porta').hidden=false;return}
+ try{const d=await abre(p,senha);localStorage.setItem('senha',senha);pinta(d)}catch{senha='';localStorage.removeItem('senha');$('#app').hidden=true;$('#porta').hidden=false;$('#erro').textContent='Chave incorreta. Abra pelo seu atalho.'}}
+$('#porta').onsubmit=e=>{e.preventDefault();senha=$('#senha').value;$('#erro').textContent='';carrega()};
+const roda=()=>carrega().catch(()=>{if($('#app').hidden){$('#app').hidden=false;$('#app').innerHTML='<p class="aviso">Não consegui carregar os dados. Tente recarregar a página.</p>'}});
+roda();setInterval(roda,60000);
+</script>
+</body></html>
