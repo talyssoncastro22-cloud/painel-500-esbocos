@@ -1,0 +1,26 @@
+name: Atualizar painel
+on:
+  schedule: [{cron: '2-59/5 * * * *'}]
+  workflow_dispatch:
+  push: {branches: [main]}
+permissions: {contents: read, pages: write, id-token: write}
+concurrency: {group: painel, cancel-in-progress: false}
+jobs:
+  painel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: {name: github-pages, url: '${{ steps.p.outputs.page_url }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: node atualizar.mjs
+        env:
+          LEONA_MCP_TOKEN: ${{ secrets.LEONA_MCP_TOKEN }}
+          META_ACCESS_TOKEN: ${{ secrets.META_ACCESS_TOKEN }}
+          PAINEL_URL: https://talyssoncastro22-cloud.github.io/painel-500-esbocos
+          PAINEL_SENHA: ${{ secrets.PAINEL_SENHA }}
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: site}
+      - id: p
+        uses: actions/deploy-pages@v4
